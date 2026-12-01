@@ -58,6 +58,22 @@ OpenAI is the fixed provider. Select a suggested model or enter a validated comp
 
 AI changes require a chatbot restart because the included backend reads environment configuration during import. Run `./stop-demo.sh && ./start-demo.sh` (or simply `./start-demo.sh`, which stops recorded demo processes first). `public_server.py` loads the protected key, model, and base URL into `EASIIO_CHATBOT_LLM_API_KEY`, `EASIIO_CHATBOT_LLM_MODEL`, and `EASIIO_CHATBOT_LLM_BASE_URL` before importing `backend/chatbot_app.py`. If no key is configured, no key is exported and the backend's existing no-key/fallback response behavior applies. Never put a real key in source, HTML, logs, or `data/llm-settings.json`.
 
+## AI Demo Lab: image recognition and safe WebMCP
+
+Open **http://127.0.0.1:8188/#ai-demo** after `./start-demo.sh`. The image panel accepts content-checked JPEG, PNG, or WebP files up to 4 MiB. With a configured OpenAI-compatible key it attempts the selected vision-capable model server-side; if no key is present or that call fails, a deterministic mock result keeps the class demo working. Results are structured as visible observations, confidence, limitations, and a safety note. They are never estimates, diagnoses, or safety guarantees. Keys never reach browser JavaScript.
+
+The WebMCP panel exposes exactly four fixed-identity tools: `get_service_catalog`, `check_service_area`, `get_service_policy`, and `create_cleaning_inquiry`. The inquiry tool first returns a preview and signed, payload-bound five-minute confirmation token. Preview performs zero CRM writes. A changed, invalid, or expired token is rejected; retrying the same confirmed token is idempotent during the server process. Only confirmation writes a scoped lead and returns an opaque `BC-…` reference—never CRM IDs or browsing data. Restarting invalidates outstanding preview tokens.
+
+Public classroom endpoints on port 8199 are `GET /api/demo/tools`, `POST /api/demo/tool-call`, and `POST /api/demo/image`. They remain inside the public route allowlist and do not expose CRM/admin reads. For a local MCP client, run the dependency-free newline-delimited JSON-RPC stdio adapter:
+
+```bash
+python3 scripts/brightclean_mcp.py
+# isolated protocol check without touching the classroom DB:
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_service_policy","arguments":{}}}' | python3 scripts/brightclean_mcp.py --memory
+```
+
+Class flow: upload a non-sensitive room image; discuss confidence and blind spots; call the three read-only tools; preview an inquiry and inspect that no write occurs; then explicitly confirm and use the opaque reference. Use fictional details only.
+
 ## Verify
 
 ```bash

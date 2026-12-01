@@ -1,0 +1,27 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "preferredVersions": {
+    "php": "8.3",
+    "wp": "latest"
+  },
+  "siteOptions": {
+    "blogname": "BrightClean San Jose",
+    "blogdescription": "AI SEO classroom website for local home-cleaning services",
+    "permalink_structure": "/%postname%/"
+  },
+  "login": true,
+  "steps": [
+    {
+      "step": "activateTheme",
+      "themeFolderName": "brightclean-wp-theme"
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "/wordpress/wp-content/plugins/brightclean-backend-console/brightclean-backend-console.php"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php\nrequire '/wordpress/wp-load.php';\n$pages = [\n  ['title' => 'Home Cleaning Services in San Jose', 'slug' => 'services', 'content' => '<!-- wp:paragraph --><p><strong>Classroom demonstration:</strong> service descriptions, prices, availability, and claims must be verified before real publication.</p><!-- /wp:paragraph --><!-- wp:heading --><h2 class=\"wp-block-heading\">Cleaning services for different household needs</h2><!-- /wp:heading --><!-- wp:paragraph --><p>Use this page as an editable WordPress landing-page candidate for the Class 4 AI SEO workflow.</p><!-- /wp:paragraph -->'],\n  ['title' => 'Deep Cleaning in San Jose', 'slug' => 'deep-cleaning-san-jose', 'content' => '<!-- wp:paragraph --><p><strong>Classroom demonstration:</strong> this is an editable SEO practice page, not a verified commercial offer.</p><!-- /wp:paragraph --><!-- wp:heading --><h2 class=\"wp-block-heading\">When a deeper clean may be useful</h2><!-- /wp:heading --><!-- wp:paragraph --><p>Students can inspect search intent, evidence, headings, internal links, and calls to action before proposing an update.</p><!-- /wp:paragraph -->'],\n  ['title' => 'Move-Out Cleaning in San Jose', 'slug' => 'move-out-cleaning-san-jose', 'content' => '<!-- wp:paragraph --><p><strong>Classroom demonstration:</strong> all service details require verification before publication outside this local site.</p><!-- /wp:paragraph --><!-- wp:heading --><h2 class=\"wp-block-heading\">Plan cleaning around a move-out deadline</h2><!-- /wp:heading --><!-- wp:paragraph --><p>This page provides a second local-service URL for keyword-to-page mapping and possible overlap analysis.</p><!-- /wp:paragraph -->'],\n  ['title' => 'Cleaning Tips', 'slug' => 'cleaning-tips', 'content' => '<!-- wp:paragraph --><p>This classroom blog index is available for evidence-grounded, review-first SEO drafts.</p><!-- /wp:paragraph -->']\n];\nforeach ($pages as $page) {\n  if (!get_page_by_path($page['slug'])) {\n    wp_insert_post([\n      'post_type' => 'page',\n      'post_status' => 'publish',\n      'post_title' => $page['title'],\n      'post_name' => $page['slug'],\n      'post_content' => $page['content']\n    ]);\n  }\n}\n?>"
+    }
+  ]
+}

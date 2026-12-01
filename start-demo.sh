@@ -10,6 +10,11 @@ else
 fi
 mkdir -p "$ROOT/.run" "$ROOT/data"
 
+# Permit framing only by the same-site local WordPress Playground origin.
+# The administrator still signs in normally inside the iframe; no login bypass
+# is enabled. Using 127.0.0.1 for both apps also preserves SameSite=Strict.
+export BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR="${BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR:-http://127.0.0.1:8091}"
+
 # Never reuse an old unrestricted chatbot or repository-wide static server.
 # Stop only processes recorded as belonging to this demo.
 "$ROOT/stop-demo.sh"

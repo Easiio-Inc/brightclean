@@ -10,6 +10,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import sys
+import threading
+import time
 from urllib.parse import unquote, urlsplit
 
 ROOT=Path(__file__).resolve().parent
@@ -41,7 +43,7 @@ def widget_config(root=ROOT):
 
 def public_allowed(method,path):
     path=urlsplit(path).path
-    return (method,path) in {('GET','/health'),('GET','/widget-config'),('GET','/api/chat/form-config'),('POST','/api/chat/session'),('POST','/api/chat/message'),('POST','/api/chat/lead')}
+    return (method,path) in {('GET','/health'),('GET','/widget-config'),('GET','/api/chat/form-config'),('POST','/api/chat/session'),('POST','/api/chat/message'),('POST','/api/chat/lead'),('GET','/api/demo/tools'),('POST','/api/demo/tool-call'),('POST','/api/demo/image')}
 
 def static_allowed(path):
     path=unquote(urlsplit(path).path)
@@ -108,6 +110,7 @@ def chatbot_server():
     backend=importlib.util.module_from_spec(spec)
     sys.modules[spec.name]=backend
     spec.loader.exec_module(backend)
+    from backend.ai_demo_core import WebMCPCore, analyze_image, MAX_IMAGE_BYTES
     class PublicHandler(backend.ChatbotHandler):
         def handle_public(self):
             if self.headers.get('Host') not in ('127.0.0.1:8199','localhost:8199'):
@@ -116,18 +119,40 @@ def chatbot_server():
                 self._send(backend.json_response(403,{'error':'Use authenticated admin on port 8200'})); return
             if self.command=='GET' and urlsplit(self.path).path=='/widget-config':
                 self._send(backend.json_response(200,widget_config(ROOT))); return
+            demo_path=urlsplit(self.path).path
+            if self.command=='GET' and demo_path=='/api/demo/tools':
+                self._send(backend.json_response(200,{'site':{'site_id':SITE,'name':'BrightClean San Jose'},'fictional_demo':True,'tools':self.server.webmcp.list_tools()})); return
             body=b''
             if self.command=='POST':
                 import json
                 try:
+                    if demo_path in ('/api/demo/image','/api/demo/tool-call'):
+                        if self.headers.get('Origin') not in ('http://127.0.0.1:8188','http://localhost:8188'):
+                            self._send(backend.json_response(403,{'error':'Invalid demo origin'})); return
+                        if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json':
+                            self._send(backend.json_response(415,{'error':'application/json required'})); return
                     length=int(self.headers.get('Content-Length','0'))
-                    if not 0<=length<=65536: raise ValueError()
+                    max_request=(MAX_IMAGE_BYTES*4//3)+4096 if demo_path=='/api/demo/image' else 65536
+                    if not 0<=length<=max_request: raise ValueError('Invalid request size')
                     payload=json.loads(self.rfile.read(length))
                     if not isinstance(payload,dict): raise ValueError()
+                    if demo_path=='/api/demo/image':
+                        import base64
+                        now=time.monotonic()
+                        with self.server.demo_rate_lock:
+                            self.server.demo_image_calls=[stamp for stamp in self.server.demo_image_calls if now-stamp<60]
+                            if len(self.server.demo_image_calls)>=10:
+                                self._send(backend.json_response(429,{'error':'Image demo rate limit reached; try again shortly.'})); return
+                            self.server.demo_image_calls.append(now)
+                        data=base64.b64decode(str(payload.get('data','')),validate=True)
+                        self._send(backend.json_response(200,analyze_image(data,str(payload.get('mime_type','')),mode=str(payload.get('mode','auto'))))); return
+                    if demo_path=='/api/demo/tool-call':
+                        arguments=payload.get('arguments') if isinstance(payload.get('arguments'),dict) else {}
+                        self._send(backend.json_response(200,self.server.webmcp.call(str(payload.get('name','')),arguments))); return
                     payload=public_payload(payload)
                     body=json.dumps(payload).encode()
-                except (ValueError,UnicodeError):
-                    self._send(backend.json_response(400,{'error':'Invalid request'})); return
+                except (ValueError,UnicodeError) as exc:
+                    self._send(backend.json_response(400,{'error':str(exc) or 'Invalid request'})); return
             path=self.path
             if self.command=='GET' and urlsplit(path).path=='/api/chat/form-config':
                 path='/api/chat/form-config?site_id=class3-brightclean-san-jose'
@@ -141,6 +166,9 @@ def chatbot_server():
         def log_message(self,*args): pass
     server=ThreadingHTTPServer(('127.0.0.1',8199),PublicHandler)
     server.crm=backend.SoloCRM(str(ROOT/'data/class3-demo-crm.db'))
+    server.webmcp=WebMCPCore(server.crm)
+    server.demo_rate_lock=threading.Lock()
+    server.demo_image_calls=[]
     return server
 
 if __name__=='__main__':

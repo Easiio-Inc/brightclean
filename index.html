@@ -19,7 +19,7 @@
 <header class="site-header" id="top">
   <div class="shell nav-wrap">
     <a class="brand" href="#top" aria-label="BrightClean home"><span class="brand-mark" aria-hidden="true">B</span><span>BrightClean<small>SAN JOSE</small></span></a>
-    <nav class="desktop-nav" aria-label="Main navigation"><a href="#services">Services & Pricing</a><a href="#process">How It Works</a><a href="#proof">Customer Reviews</a><a href="#faq">FAQ</a></nav>
+    <nav class="desktop-nav" aria-label="Main navigation"><a href="#services">Services & Pricing</a><a href="#process">How It Works</a><a href="#ai-demo">AI Demo Lab</a><a href="#proof">Reviews</a><a href="#faq">FAQ</a></nav>
     <a class="nav-phone" href="tel:+14085550147"><span>Appointments Available</span><strong>(408) 555-0147</strong></a>
     <button class="menu-btn" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu"><span></span><span></span></button>
   </div>
@@ -73,6 +73,22 @@
         <li><span>03</span><div><h3>Clear assignment</h3><p>Receive the cleaner name and estimated arrival information before service.</p></div></li>
         <li><span>04</span><div><h3>Clear follow-up</h3><p>Review completed work and contact the team promptly about concerns within the agreed scope.</p></div></li>
       </ol>
+    </div>
+  </section>
+
+  <section class="ai-lab section" id="ai-demo">
+    <div class="shell lab-head"><div><span class="section-kicker light">Fictional Classroom Demo</span><h2>AI Demo Lab</h2><p>Explore bounded image observations and four safe website tools. Nothing here provides an estimate, books service, or makes a safety determination.</p></div><span class="lab-badge">LOCAL · HUMAN CONFIRMATION</span></div>
+    <div class="shell lab-grid">
+      <article class="lab-card"><div class="lab-card-head"><span>01</span><div><h3>Image recognition</h3><p>JPEG, PNG, or WebP · maximum 4 MiB</p></div></div>
+        <label class="upload-zone" for="vision-file"><input id="vision-file" type="file" accept="image/jpeg,image/png,image/webp"><span class="upload-icon">⌁</span><strong>Choose a room photo</strong><small>The image is sent to the local demo API only.</small></label>
+        <img id="vision-preview" class="vision-preview" alt="Selected image preview" hidden><button id="vision-run" class="btn btn-primary" type="button" disabled>Analyze visible details</button><div id="vision-result" class="lab-result" aria-live="polite">Select an image to begin.</div>
+      </article>
+      <article class="lab-card"><div class="lab-card-head"><span>02</span><div><h3>Safe WebMCP tools</h3><p>Fixed BrightClean identity · no CRM browsing</p></div></div>
+        <div class="tool-buttons" role="group" aria-label="Read-only demo tools"><button data-tool="get_service_catalog">Service catalog</button><button data-tool="check_service_area">Check ZIP</button><button data-tool="get_service_policy">Service policy</button></div>
+        <label class="lab-field">Demo ZIP <input id="tool-zip" inputmode="numeric" maxlength="5" value="95112"></label>
+        <form id="inquiry-form"><div class="lab-fields"><label>Name<input name="name" required value="Classroom Visitor"></label><label>Email<input name="email" type="email" required value="visitor@example.com"></label><label>Service<select name="service"><option value="standard">Standard</option><option value="deep">Deep</option><option value="recurring">Recurring</option></select></label><label>ZIP<input name="zip_code" maxlength="5" required value="95112"></label></div><label>Priorities (optional)<textarea name="message" rows="2">Kitchen and floors</textarea></label><button class="btn btn-dark" type="submit">Preview CRM inquiry</button></form>
+        <div id="tool-result" class="lab-result" aria-live="polite">Choose a read-only tool or preview an inquiry. A CRM write requires a separate confirmation.</div><button id="inquiry-confirm" class="btn btn-primary" type="button" hidden>Confirm and create inquiry</button>
+      </article>
     </div>
   </section>
 

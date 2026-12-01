@@ -110,6 +110,14 @@ def valid_url(value,allow_http=True):
     if value=='': return True
     parsed=urlsplit(value); return parsed.scheme in (('http','https') if allow_http else ('https',)) and bool(parsed.netloc) and not parsed.username and not parsed.password
 
+def configured_frame_ancestor():
+    value=os.environ.get('BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR','').strip()
+    if not value: return None
+    parsed=urlsplit(value)
+    if parsed.scheme not in ('http','https') or not parsed.netloc or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment or '*' in value:
+        raise ValueError('BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR must be one exact HTTP(S) origin')
+    return value
+
 def validate_settings(value):
     require(isinstance(value,dict)); defaults=default_settings(); result={'site_id':SITE}
     require(not set(value)-set(defaults),message='Unknown settings section')
@@ -454,7 +462,11 @@ class Handler(BaseHTTPRequestHandler):
     def send(self,status,data,headers=None,ctype='application/json; charset=utf-8'):
         body=json.dumps(data).encode() if ctype.startswith('application/json') else data
         self.send_response(status)
-        for key,value in {'Content-Type':ctype,'Content-Length':str(len(body)),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",**(headers or {})}.items(): self.send_header(key,value)
+        frame_ancestor=self.server.frame_ancestor
+        ancestor_source=frame_ancestor if frame_ancestor is not None else "'none'"
+        security_headers={'Content-Type':ctype,'Content-Length':str(len(body)),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':f"default-src 'self'; frame-ancestors {ancestor_source}; base-uri 'none'; form-action 'self'"}
+        if frame_ancestor is None: security_headers['X-Frame-Options']='DENY'
+        for key,value in {**security_headers,**(headers or {})}.items(): self.send_header(key,value)
         self.end_headers(); self.wfile.write(body)
     def handle_request(self):
         app=self.server.app
@@ -555,8 +567,10 @@ class Handler(BaseHTTPRequestHandler):
     do_GET=do_POST=do_PUT=do_DELETE=handle_request
 
 def make_server(app,port=8200):
+    frame_ancestor=configured_frame_ancestor()
     server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
     server.app=app
+    server.frame_ancestor=frame_ancestor
     return server
 
 def main():

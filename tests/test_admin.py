@@ -29,6 +29,45 @@ class FreshInstallTests(unittest.TestCase):
             self.assertEqual(site, (a.SITE,))
 
 
+class FramingHeaderTests(unittest.TestCase):
+    def _headers(self, frame_ancestor=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(ROOT / 'data', root / 'data')
+            shutil.copytree(ROOT / 'admin', root / 'admin')
+            app = a.Application(root, 'teacher', a.hash_password('test-password'))
+            environment = ({'BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR': frame_ancestor}
+                           if frame_ancestor is not None else {})
+            with patch.dict(os.environ, environment, clear=True):
+                server = a.make_server(app, 0)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                connection = http.client.HTTPConnection('127.0.0.1', server.server_port)
+                connection.request('GET', '/', headers={'Host': f'127.0.0.1:{server.server_port}'})
+                response = connection.getresponse()
+                response.read()
+                self.assertEqual(response.status, 200)
+                return dict(response.getheaders())
+            finally:
+                connection.close()
+                server.shutdown()
+                server.server_close()
+
+    def test_framing_is_denied_by_default(self):
+        headers = self._headers()
+        self.assertEqual(headers.get('X-Frame-Options'), 'DENY')
+        self.assertIn("frame-ancestors 'none'", headers['Content-Security-Policy'])
+
+    def test_exact_configured_origin_can_frame_admin(self):
+        parent = 'http://172.18.50.150:8091'
+        headers = self._headers(parent)
+        self.assertNotIn('X-Frame-Options', headers)
+        self.assertIn(f'frame-ancestors {parent}', headers['Content-Security-Policy'])
+        self.assertNotIn('*', headers['Content-Security-Policy'])
+        self.assertNotIn('http://evil.test', headers['Content-Security-Policy'])
+
+
 class AdminTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
