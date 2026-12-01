@@ -20,7 +20,12 @@ def package(source: Path, destination: Path) -> None:
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(source.rglob("*")):
             if path.is_file():
-                archive.write(path, path.relative_to(source.parent).as_posix())
+                name = path.relative_to(source.parent).as_posix()
+                info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.create_system = 3
+                info.external_attr = (0o644 & 0xFFFF) << 16
+                archive.writestr(info, path.read_bytes())
     with zipfile.ZipFile(destination) as archive:
         broken = archive.testzip()
         if broken:
