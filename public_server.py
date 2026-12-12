@@ -9,6 +9,7 @@ import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
+import re
 import sys
 import threading
 import time
@@ -102,7 +103,18 @@ def chatbot_server():
     os.environ['EASIIO_CHATBOT_RAG_DEBUG']='false'
     os.environ['EASIIO_CHATBOT_RAG_STORE']=str(ROOT/'data/rag-content.json')
     os.environ['SOLO_CRM_DB']=str(ROOT/'data/class3-demo-crm.db')
-    os.environ['EASIIO_CHATBOT_ALLOWED_ORIGINS']='http://127.0.0.1:8188,http://localhost:8188'
+    public_host=os.environ.get('BRIGHTCLEAN_CHAT_PUBLIC_HOST','').strip()
+    wordpress_origin=os.environ.get('BRIGHTCLEAN_WORDPRESS_ORIGIN','').strip()
+    if public_host and not re.fullmatch(r'(?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]+|(?:\d{1,3}\.){3}\d{1,3}',public_host):
+        raise ValueError('BRIGHTCLEAN_CHAT_PUBLIC_HOST must be one hostname or IPv4 address')
+    if wordpress_origin:
+        parsed_origin=urlsplit(wordpress_origin)
+        if parsed_origin.scheme not in ('http','https') or not parsed_origin.hostname or parsed_origin.username or parsed_origin.password or parsed_origin.path not in ('','/') or parsed_origin.query or parsed_origin.fragment:
+            raise ValueError('BRIGHTCLEAN_WORDPRESS_ORIGIN must be one exact HTTP(S) origin')
+        wordpress_origin=f'{parsed_origin.scheme}://{parsed_origin.netloc}'
+    allowed_origins=['http://127.0.0.1:8188','http://localhost:8188']
+    if wordpress_origin: allowed_origins.append(wordpress_origin)
+    os.environ['EASIIO_CHATBOT_ALLOWED_ORIGINS']=','.join(allowed_origins)
     load_llm_environment(ROOT)
     sys.dont_write_bytecode=True
     source=ROOT/'backend'/'chatbot_app.py'
@@ -113,7 +125,9 @@ def chatbot_server():
     from backend.ai_demo_core import WebMCPCore, analyze_image, MAX_IMAGE_BYTES
     class PublicHandler(backend.ChatbotHandler):
         def handle_public(self):
-            if self.headers.get('Host') not in ('127.0.0.1:8199','localhost:8199'):
+            allowed_hosts={'127.0.0.1:8199','localhost:8199'}
+            if public_host: allowed_hosts.add(f'{public_host}:8199')
+            if self.headers.get('Host') not in allowed_hosts:
                 self._send(backend.json_response(403,{'error':'Invalid host'})); return
             if not public_allowed(self.command,self.path):
                 self._send(backend.json_response(403,{'error':'Use authenticated admin on port 8200'})); return
@@ -127,7 +141,10 @@ def chatbot_server():
                 import json
                 try:
                     if demo_path in ('/api/demo/image','/api/demo/tool-call'):
-                        if self.headers.get('Origin') not in ('http://127.0.0.1:8188','http://localhost:8188'):
+                        allowed_demo_origins={'http://127.0.0.1:8188','http://localhost:8188'}
+                        if wordpress_origin:
+                            allowed_demo_origins.add(wordpress_origin)
+                        if self.headers.get('Origin') not in allowed_demo_origins:
                             self._send(backend.json_response(403,{'error':'Invalid demo origin'})); return
                         if self.headers.get('Content-Type','').split(';')[0].strip().lower()!='application/json':
                             self._send(backend.json_response(415,{'error':'application/json required'})); return
@@ -147,6 +164,12 @@ def chatbot_server():
                         data=base64.b64decode(str(payload.get('data','')),validate=True)
                         self._send(backend.json_response(200,analyze_image(data,str(payload.get('mime_type','')),mode=str(payload.get('mode','auto'))))); return
                     if demo_path=='/api/demo/tool-call':
+                        now=time.monotonic()
+                        with self.server.demo_rate_lock:
+                            self.server.demo_tool_calls=[stamp for stamp in self.server.demo_tool_calls if now-stamp<60]
+                            if len(self.server.demo_tool_calls)>=30:
+                                self._send(backend.json_response(429,{'error':'Tool demo rate limit reached; try again shortly.'})); return
+                            self.server.demo_tool_calls.append(now)
                         arguments=payload.get('arguments') if isinstance(payload.get('arguments'),dict) else {}
                         self._send(backend.json_response(200,self.server.webmcp.call(str(payload.get('name','')),arguments))); return
                     payload=public_payload(payload)
@@ -164,11 +187,13 @@ def chatbot_server():
         def do_OPTIONS(self):
             self._send(backend.json_response(204,{}))
         def log_message(self,*args): pass
-    server=ThreadingHTTPServer(('127.0.0.1',8199),PublicHandler)
+    bind_host='0.0.0.0' if public_host else '127.0.0.1'
+    server=ThreadingHTTPServer((bind_host,8199),PublicHandler)
     server.crm=backend.SoloCRM(str(ROOT/'data/class3-demo-crm.db'))
     server.webmcp=WebMCPCore(server.crm)
     server.demo_rate_lock=threading.Lock()
     server.demo_image_calls=[]
+    server.demo_tool_calls=[]
     return server
 
 if __name__=='__main__':

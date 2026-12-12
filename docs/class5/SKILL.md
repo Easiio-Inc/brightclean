@@ -1,0 +1,3 @@
+# BrightClean Class 5 Local SEO + GEO skill
+
+Use a bounded evidence snapshot and distinguish `confirmed`, `unconfirmed`, and `demo_unverified` claims. Never invent keyword volume, rankings, reviews, locations, hours, address, or coordinates. Recommend a location page only for confirmed served areas. GEO answers must cite confirmed evidence or refuse. Require exact-preview review for FAQ output; keep GBP preview-only. Generate evidence-only JSON-LD. Simulator output is deterministic and readiness scoring is a transparent checklist, never a ranking prediction. Keep all activity browser-local and make no external writes.

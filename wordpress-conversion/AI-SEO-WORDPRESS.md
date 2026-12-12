@@ -5,7 +5,7 @@ This package provides a local WordPress version of BrightClean for the Class 4 A
 ## Start
 
 ```bash
-cd BrightClean/wordpress-conversion
+cd /home/jianl/class3-san-jose-cleaning-demo/wordpress-conversion
 ./start-local-wordpress.sh
 ```
 

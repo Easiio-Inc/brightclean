@@ -24,12 +24,18 @@ function brightclean_assets() {
 }
 add_action( 'wp_enqueue_scripts', 'brightclean_assets' );
 
+function brightclean_default_chat_api_base() {
+	$host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+	if ( ! is_string( $host ) || '' === $host ) { $host = '127.0.0.1'; }
+	return 'http://' . $host . ':8199';
+}
+
 function brightclean_chat_script_attributes( $tag, $handle, $src ) {
 	if ( 'brightclean-chat' !== $handle ) { return $tag; }
 	$attributes = array(
 		'data-easiio-chatbot' => '',
 		'data-site-id' => 'class3-brightclean-san-jose',
-		'data-api-base' => get_theme_mod( 'brightclean_chat_api_base', 'http://127.0.0.1:8199' ),
+		'data-api-base' => get_theme_mod( 'brightclean_chat_api_base', brightclean_default_chat_api_base() ),
 		'data-remote-widget-config' => 'true',
 		'data-position' => get_theme_mod( 'brightclean_chat_position', 'bottom-right' ),
 		'data-title' => get_theme_mod( 'brightclean_chat_title', 'BrightClean Assistant' ),
@@ -64,7 +70,7 @@ function brightclean_customize_register( $customizer ) {
 	}
 	$customizer->add_section( 'brightclean_chatbot', array( 'title' => __( 'BrightClean Chatbot', 'brightclean' ), 'priority' => 31 ) );
 	$chat = array(
-		'brightclean_chat_api_base' => array( 'API base URL', 'http://127.0.0.1:8199', 'brightclean_sanitize_api_url', 'url' ),
+		'brightclean_chat_api_base' => array( 'API base URL', brightclean_default_chat_api_base(), 'brightclean_sanitize_api_url', 'url' ),
 		'brightclean_chat_title' => array( 'Widget title', 'BrightClean Assistant', 'sanitize_text_field', 'text' ),
 		'brightclean_chat_greeting' => array( 'Greeting', "Hi! Ask me about BrightClean's demo services, prices, service area, or policies.", 'sanitize_textarea_field', 'textarea' ),
 		'brightclean_chat_primary_color' => array( 'Primary color', '#123d3a', 'sanitize_hex_color', 'color' ),

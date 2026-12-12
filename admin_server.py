@@ -471,14 +471,22 @@ class Handler(BaseHTTPRequestHandler):
     def handle_request(self):
         app=self.server.app
         try:
-            allowed_hosts={f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+            allowed_hosts=self.server.allowed_hosts
             require(self.headers.get('Host') in allowed_hosts,403,'Invalid host')
             origin=self.headers.get('Origin')
             require(not origin or origin in {'http://'+h for h in allowed_hosts},403,'Invalid origin')
             parsed=urlsplit(self.path); path=parsed.path; method=self.command
             if method=='GET' and path in ('/','/app.js','/style.css'):
                 file={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]
-                self.send(200,(app.root/'admin'/file).read_bytes(),ctype={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]); return
+                headers={}
+                if path=='/' and self.server.classroom_auto_login:
+                    with app.lock:
+                        now=time.time()
+                        app.sessions={k:v for k,v in app.sessions.items() if v['expires']>now}
+                        token=secrets.token_urlsafe(32); csrf=secrets.token_urlsafe(32)
+                        app.sessions[token]={'csrf':csrf,'expires':now+TTL}
+                    headers['Set-Cookie']=f'brightclean_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={TTL}'
+                self.send(200,(app.root/'admin'/file).read_bytes(),headers,ctype={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]); return
             payload={}; upload=None
             if method!='GET':
                 content_type=self.headers.get('Content-Type','')
@@ -568,9 +576,20 @@ class Handler(BaseHTTPRequestHandler):
 
 def make_server(app,port=8200):
     frame_ancestor=configured_frame_ancestor()
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    classroom_auto_login=os.environ.get('BRIGHTCLEAN_ADMIN_CLASSROOM_AUTO_LOGIN','')=='1'
+    if classroom_auto_login and frame_ancestor is None:
+        raise ValueError('BRIGHTCLEAN_ADMIN_CLASSROOM_AUTO_LOGIN requires an exact BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR')
+    public_host=os.environ.get('BRIGHTCLEAN_ADMIN_PUBLIC_HOST','').strip()
+    if public_host and not re.fullmatch(r'(?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]+|(?:\d{1,3}\.){3}\d{1,3}',public_host):
+        raise ValueError('BRIGHTCLEAN_ADMIN_PUBLIC_HOST must be one hostname or IPv4 address')
+    bind_host='0.0.0.0' if public_host else '127.0.0.1'
+    server=ThreadingHTTPServer((bind_host,port),Handler)
     server.app=app
     server.frame_ancestor=frame_ancestor
+    server.classroom_auto_login=classroom_auto_login
+    server.allowed_hosts={f'127.0.0.1:{server.server_port}',f'localhost:{server.server_port}'}
+    if public_host:
+        server.allowed_hosts.add(f'{public_host}:{server.server_port}')
     return server
 
 def main():

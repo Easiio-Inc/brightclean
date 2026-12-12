@@ -74,6 +74,8 @@ class AIDemoCoreTests(unittest.TestCase):
         self.assertIn('application/json required',source)
         self.assertIn('demo_rate_lock',source)
         self.assertIn('len(self.server.demo_image_calls)>=10',source)
+        self.assertIn('len(self.server.demo_tool_calls)>=30',source)
+        self.assertIn("bind_host='0.0.0.0' if public_host else '127.0.0.1'",source)
 
     def test_changed_expired_and_invalid_tokens_do_not_write(self):
         p=self.core.call('create_cleaning_inquiry',self.payload)

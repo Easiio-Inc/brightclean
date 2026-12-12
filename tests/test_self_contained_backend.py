@@ -92,6 +92,15 @@ class SelfContainedBackendTests(unittest.TestCase):
         self.assertIn("backend", path_expression)
         self.assertIn("chatbot_app.py", path_expression)
 
+    def test_chatbot_listener_is_reachable_from_wordpress_with_strict_allowlists(self):
+        source = (ROOT / "public_server.py").read_text(encoding="utf-8")
+        start = (ROOT / "start-demo.sh").read_text(encoding="utf-8")
+        self.assertIn("BRIGHTCLEAN_CHAT_PUBLIC_HOST", source)
+        self.assertIn("BRIGHTCLEAN_WORDPRESS_ORIGIN", source)
+        self.assertIn("bind_host='0.0.0.0' if public_host else '127.0.0.1'", source)
+        self.assertIn("export BRIGHTCLEAN_CHAT_PUBLIC_HOST=", start)
+        self.assertIn("export BRIGHTCLEAN_WORDPRESS_ORIGIN=", start)
+
     def test_public_runtime_invokes_repository_pgvector_hook(self):
         # Exercise the module exactly as the public process loads it by file
         # spec. Patching the package-qualified module also guards against a

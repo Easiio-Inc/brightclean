@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PORT="${BRIGHTCLEAN_WP_PORT:-8091}"
-HOST="${BRIGHTCLEAN_WP_HOST:-127.0.0.1}"
+HOST="${BRIGHTCLEAN_WP_HOST:-$(hostname -I | awk '{print $1}')}"
 cd "$ROOT/brightclean-wp-theme"
 printf 'Starting BrightClean WordPress at http://%s:%s/\n' "$HOST" "$PORT"
 exec npx @wp-playground/cli@latest server \

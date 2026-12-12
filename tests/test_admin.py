@@ -68,6 +68,88 @@ class FramingHeaderTests(unittest.TestCase):
         self.assertNotIn('http://evil.test', headers['Content-Security-Policy'])
 
 
+class ClassroomAutoSessionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        shutil.copytree(ROOT / 'data', self.root / 'data')
+        shutil.copytree(ROOT / 'admin', self.root / 'admin')
+        self.app = a.Application(self.root, 'teacher', a.hash_password('test-password'))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _start(self, environment):
+        with patch.dict(os.environ, environment, clear=True):
+            server = a.make_server(self.app, 0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def _get(self, server, path, cookie='', host=None):
+        connection = http.client.HTTPConnection('127.0.0.1', server.server_port)
+        connection.request('GET', path, headers={
+            'Host': host or f'127.0.0.1:{server.server_port}',
+            'Cookie': cookie,
+        })
+        response = connection.getresponse()
+        body = response.read()
+        result = json.loads(body) if response.getheader('Content-Type', '').startswith('application/json') else body.decode()
+        headers = dict(response.getheaders())
+        connection.close()
+        return response.status, result, headers
+
+    def test_secure_default_does_not_create_session(self):
+        server = self._start({'BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR': 'http://172.18.50.150:8091'})
+        status, _, headers = self._get(server, '/')
+        self.assertEqual(status, 200)
+        self.assertNotIn('Set-Cookie', headers)
+        self.assertEqual(self._get(server, '/api/session')[0], 401)
+
+    def test_opt_in_root_creates_normal_authenticated_session(self):
+        parent = 'http://172.18.50.150:8091'
+        server = self._start({
+            'BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR': parent,
+            'BRIGHTCLEAN_ADMIN_CLASSROOM_AUTO_LOGIN': '1',
+        })
+        status, _, headers = self._get(server, '/')
+        self.assertEqual(status, 200)
+        cookie = headers['Set-Cookie']
+        self.assertIn('brightclean_session=', cookie)
+        self.assertIn('HttpOnly', cookie)
+        self.assertIn('SameSite=Strict', cookie)
+        status, session, _ = self._get(server, '/api/session', cookie.split(';', 1)[0])
+        self.assertEqual(status, 200)
+        self.assertTrue(session['csrf'])
+        self.assertEqual(session['username'], 'teacher')
+        self.assertEqual(headers['Content-Security-Policy'],
+                         f"default-src 'self'; frame-ancestors {parent}; base-uri 'none'; form-action 'self'")
+
+    def test_opt_in_is_rejected_without_exact_frame_ancestor(self):
+        with patch.dict(os.environ, {'BRIGHTCLEAN_ADMIN_CLASSROOM_AUTO_LOGIN': '1'}, clear=True):
+            with self.assertRaises(ValueError):
+                a.make_server(self.app, 0)
+
+    def test_configured_public_host_is_exactly_allowlisted(self):
+        public_host = '172.18.50.150'
+        server = self._start({'BRIGHTCLEAN_ADMIN_PUBLIC_HOST': public_host})
+        self.assertEqual(
+            self._get(server, '/', host=f'{public_host}:{server.server_port}')[0],
+            200,
+        )
+        self.assertEqual(
+            self._get(server, '/', host=f'evil.test:{server.server_port}')[0],
+            403,
+        )
+
+    def test_invalid_public_host_is_rejected(self):
+        with patch.dict(os.environ, {'BRIGHTCLEAN_ADMIN_PUBLIC_HOST': 'host/path'}, clear=True):
+            with self.assertRaises(ValueError):
+                a.make_server(self.app, 0)
+
+
 class AdminTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

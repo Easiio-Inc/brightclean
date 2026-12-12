@@ -10,10 +10,19 @@ else
 fi
 mkdir -p "$ROOT/.run" "$ROOT/data"
 
-# Permit framing only by the same-site local WordPress Playground origin.
-# The administrator still signs in normally inside the iframe; no login bypass
-# is enabled. Using 127.0.0.1 for both apps also preserves SameSite=Strict.
-export BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR="${BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR:-http://127.0.0.1:8091}"
+# Permit framing only by this WSL instance's WordPress Playground origin.
+read -r WSL_IP _ <<< "$(hostname -I)"
+if [ -z "$WSL_IP" ]; then
+  echo "Could not determine the WSL IP for the WordPress frame ancestor." >&2
+  exit 1
+fi
+export BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR="${BRIGHTCLEAN_ADMIN_FRAME_ANCESTOR:-http://$WSL_IP:8091}"
+export BRIGHTCLEAN_ADMIN_PUBLIC_HOST="$WSL_IP"
+export BRIGHTCLEAN_CHAT_PUBLIC_HOST="$WSL_IP"
+export BRIGHTCLEAN_WORDPRESS_ORIGIN="http://$WSL_IP:8091"
+# Optional classroom convenience remains explicit. Set
+# BRIGHTCLEAN_ADMIN_CLASSROOM_AUTO_LOGIN=1 only for a supervised local demo.
+# Normal startup preserves the authenticated admin login flow.
 
 # Never reuse an old unrestricted chatbot or repository-wide static server.
 # Stop only processes recorded as belonging to this demo.

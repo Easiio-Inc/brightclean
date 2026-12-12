@@ -54,6 +54,15 @@ class WordPressConversionTests(unittest.TestCase):
         self.assertIn("CORS", readme)
         self.assertIn("rollback", readme.lower())
 
+    def test_chatbot_default_uses_wordpress_host_instead_of_browser_loopback(self):
+        functions = self.text("functions.php")
+        self.assertIn("brightclean_default_chat_api_base", functions)
+        self.assertIn("wp_parse_url( home_url( '/' ), PHP_URL_HOST )", functions)
+        self.assertNotIn(
+            "get_theme_mod( 'brightclean_chat_api_base', 'http://127.0.0.1:8199' )",
+            functions,
+        )
+
     def test_business_customizer_fields(self):
         functions = self.text("functions.php")
         for key in ("brightclean_phone", "brightclean_email", "brightclean_cta_label"):
