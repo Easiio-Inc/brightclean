@@ -90,5 +90,6 @@ function brightclean_menu_fallback() {
 	$items = array( 'services' => 'Services & Pricing', 'process' => 'How It Works', 'proof' => 'Customer Reviews', 'faq' => 'FAQ' );
 	echo '<div class="desktop-nav">';
 	foreach ( $items as $anchor => $label ) { printf( '<a href="%s">%s</a>', esc_url( home_url( '/#' . $anchor ) ), esc_html( $label ) ); }
+	printf( '<a href="%s">%s</a>', esc_url( home_url( '/why-choose-brightclean-san-jose/' ) ), esc_html__( 'Why BrightClean', 'brightclean' ) );
 	echo '</div>';
 }

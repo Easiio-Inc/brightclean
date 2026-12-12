@@ -69,6 +69,17 @@ class WordPressConversionTests(unittest.TestCase):
             self.assertIn(key, functions)
         self.assertIn("sanitize_email", functions)
 
+    def test_why_choose_page_is_seeded_and_linked(self):
+        blueprint = (CONVERSION / "blueprint.json").read_text(encoding="utf-8")
+        header = self.text("header.php")
+
+        self.assertIn("why-choose-brightclean-san-jose", blueprint)
+        self.assertIn("Why Choose BrightClean", blueprint)
+        self.assertIn("standard, deep, or recurring cleaning", blueprint)
+        self.assertIn("Classroom demonstration", blueprint)
+        self.assertIn("home_url( '/why-choose-brightclean-san-jose/' )", header)
+        self.assertIn(">Why BrightClean</a>", header)
+
     def test_assets_and_no_secrets(self):
         for name in ("assets/css/styles.css", "assets/css/easiio-chatbot-widget.css",
                      "assets/js/main.js", "assets/js/easiio-chatbot-widget.js",
