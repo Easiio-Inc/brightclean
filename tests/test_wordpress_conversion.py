@@ -76,6 +76,8 @@ class WordPressConversionTests(unittest.TestCase):
         self.assertIn("why-choose-brightclean-san-jose", blueprint)
         self.assertIn("Why Choose BrightClean", blueprint)
         self.assertIn("standard, deep, or recurring cleaning", blueprint)
+        self.assertIn("brightclean-hero-clean.jpg", blueprint)
+        self.assertIn("BrightClean professional cleaning a bright modern living room", blueprint)
         self.assertIn("Classroom demonstration", blueprint)
         self.assertIn("home_url( '/why-choose-brightclean-san-jose/' )", header)
         self.assertIn(">Why BrightClean</a>", header)
